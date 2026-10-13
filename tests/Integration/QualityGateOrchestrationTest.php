@@ -56,7 +56,7 @@ final class QualityGateOrchestrationTest extends TestCase
             'Composer\\Config::disableProcessTimeout',
             'bash scripts/quality-gate',
         ], $composer['scripts']['quality-gate']);
-        self::assertSame('php tests/Fixtures/Project/run.php --no-progress', $composer['scripts']['test']);
+        self::assertSame('bash scripts/run-tests --no-progress', $composer['scripts']['test']);
         self::assertSame('phpunit --colors=always', $composer['scripts']['test:direct']);
         self::assertSame(['@ci', '@test'], $composer['scripts']['ci:full']);
     }
@@ -191,13 +191,53 @@ YAML);
             $this->packageRoot() . '/tests/Support/DisposableCraftProject.php',
         );
 
-        self::assertSame(2, substr_count($runner, 'tests/Fixtures/Project/run.php --lifecycle-probe'));
+        self::assertSame(1, substr_count($runner, 'tests/Fixtures/Project/run.php --lifecycle-probe'));
         self::assertStringContainsString('FORMIE_REST_API_FIXTURE_SOURCE_VENDOR_ROOT', $runner);
-        self::assertLessThan(
-            strpos($runner, 'composer test'),
-            strpos($runner, 'export FORMIE_REST_API_FIXTURE_SOURCE_VENDOR_ROOT='),
-        );
+        self::assertStringContainsString('tests/Fixtures/Project/run.php "$@"', $runner);
+        self::assertStringNotContainsString('composer test', $runner);
         self::assertStringContainsString("'web/cpresources'", $fixture);
+    }
+
+    public function testPublicTestRunnerInitializesWorkspaceVendorWithoutComposerRecursion(): void
+    {
+        $root = $this->createTrackedTempDirectory('formie-rest-api-test-runner');
+        $bin = $root . '/bin';
+        $phpLog = $root . '/php.log';
+        $composerLog = $root . '/composer.log';
+        mkdir($bin);
+        file_put_contents($phpLog, '');
+        file_put_contents($composerLog, '');
+        file_put_contents($bin . '/php', <<<'SH'
+#!/bin/sh
+printf '%s|%s\n' "$FORMIE_REST_API_FIXTURE_SOURCE_VENDOR_ROOT" "$*" >> "$FORMIE_REST_API_RUNNER_PHP_LOG"
+exit 0
+SH);
+        chmod($bin . '/php', 0700);
+        file_put_contents($bin . '/composer', <<<'SH'
+#!/bin/sh
+printf '%s\n' "$*" >> "$FORMIE_REST_API_RUNNER_COMPOSER_LOG"
+exit 86
+SH);
+        chmod($bin . '/composer', 0700);
+
+        $process = new Process(
+            ['/bin/bash', 'scripts/run-tests', '--no-progress'],
+            $this->packageRoot(),
+            [
+                'PATH' => $bin . ':/usr/bin:/bin',
+                'FORMIE_REST_API_RUNNER_PHP_LOG' => $phpLog,
+                'FORMIE_REST_API_RUNNER_COMPOSER_LOG' => $composerLog,
+            ],
+        );
+        $process->run();
+
+        $vendorRoot = (string)realpath(dirname($this->packageRoot(), 2) . '/vendor');
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertSame([
+            $vendorRoot . '|tests/Fixtures/Project/run.php --no-progress',
+            $vendorRoot . '|tests/Fixtures/Project/run.php --lifecycle-probe',
+        ], array_values(array_filter(explode("\n", trim((string)file_get_contents($phpLog))))));
+        self::assertSame('', (string)file_get_contents($composerLog));
     }
 
     public function testWorkflowValidatorRejectsPartialDuplicateCommands(): void
