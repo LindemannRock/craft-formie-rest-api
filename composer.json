@@ -31,7 +31,7 @@
 	"require": {
 		"php": "^8.2",
 		"craftcms/cms": "^5.11",
-		"verbb/formie": "^3.0.0",
+		"verbb/formie": "^4.1.0",
 		"guzzlehttp/guzzle": "^7.0",
 		"lindemannrock/craft-logging-library": "^5.18.2",
 		"lindemannrock/craft-plugin-base": "^5.39.0"
@@ -41,7 +41,7 @@
 		"craftcms/phpstan": "dev-main",
 		"phpstan/phpstan": "^1.12.33",
 		"phpunit/phpunit": "^11.0",
-		"lindemannrock/craft-formie-rating-field": "^3.0"
+		"lindemannrock/craft-formie-rating-field": "^4.0"
 	},
 	"autoload": {
 		"psr-4": {

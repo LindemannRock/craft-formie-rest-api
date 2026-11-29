@@ -16,13 +16,23 @@
 namespace lindemannrock\formierestapi\services;
 
 use craft\base\Component;
-use craft\base\FieldInterface as CraftFieldInterface;
 use craft\helpers\Json;
 use lindemannrock\base\helpers\DateFormatHelper;
-use verbb\formie\base\NestedField;
-use verbb\formie\base\SubFieldInterface;
+use verbb\formie\base\BuilderFieldInterface;
+use verbb\formie\base\Field;
+use verbb\formie\base\ParentFieldInterface;
+use verbb\formie\compatibility\fields\FieldConfigNormalizer;
 use verbb\formie\elements\Form;
 use verbb\formie\elements\Submission;
+use verbb\formie\fields\CustomField;
+use verbb\formie\fields\Survey;
+use verbb\formie\fields\values\AddressFieldValue;
+use verbb\formie\fields\values\CustomLinkFieldValue;
+use verbb\formie\fields\values\DateFieldValue;
+use verbb\formie\fields\values\DateRangeFieldValue;
+use verbb\formie\fields\values\LikertMultipleRowsFieldValue;
+use verbb\formie\fields\values\NameFieldValue;
+use verbb\formie\fields\values\PhoneFieldValue;
 
 class FormieTransformerService extends Component
 {
@@ -32,7 +42,7 @@ class FormieTransformerService extends Component
      *
      * @var list<string>
      */
-    private const SKIP_FIELD_TYPES = ['Html', 'Heading', 'Section', 'Summary', 'Paragraph'];
+    private const SKIP_FIELD_TYPES = ['Html', 'Heading', 'Section', 'Summary', 'Paragraph', 'Content', 'Note'];
 
     /**
      * Settings keys that drive UI rendering rather than data behaviour.
@@ -73,7 +83,7 @@ class FormieTransformerService extends Component
         // Already top-level
         'handle', 'label', 'required', 'instructions', 'errorMessage',
         // Server-only / sensitive
-        'prePopulate', 'includeInEmail', 'emailValue',
+        'prefillQueryParam', 'includeInEmailFieldSummaries', 'emailFieldSummaryValue', 'builderNote', 'builderLocked',
         // Layout/identity internals
         'syncId', 'layoutId', 'pageId', 'rowId', 'sortOrder', 'nestedLayoutId',
         // Server-side validation pairing
@@ -249,13 +259,16 @@ class FormieTransformerService extends Component
      * Build the form-fields metadata block returned by `/forms` list and detail
      * endpoints. One entry per custom field.
      *
-     * @return list<array{handle: string, label: string, type: string, required: bool, instructions: string|null, errorMessage: string|null, visibility: string|null}>
+     * @return list<array{handle: string, label: string, type: string, required: bool, instructions: string|null, errorMessage: string|null, appearance: array<string, mixed>, settings?: array<string, mixed>, advanced?: array<string, mixed>, conditions?: array<string, mixed>, subFields?: list<array<string, mixed>>}>
      */
     public function getFormFields(Form $form): array
     {
         $fields = [];
 
         foreach ($form->getFields() as $field) {
+            if ($field instanceof BuilderFieldInterface) {
+                continue;
+            }
             $fields[] = $this->fieldMetadata($field);
         }
 
@@ -270,7 +283,7 @@ class FormieTransformerService extends Component
      *
      * @return array<string, mixed>
      */
-    private function fieldMetadata(CraftFieldInterface $field): array
+    private function fieldMetadata(Field $field): array
     {
         // Universal top-level (General-tab equivalents)
         $entry = [
@@ -278,7 +291,7 @@ class FormieTransformerService extends Component
             'label' => property_exists($field, 'label') ? $field->label : $field->handle,
             'type' => $this->shortFieldType($field),
             'required' => (bool) $field->required,
-            'instructions' => $field->instructions,
+            'instructions' => $field->instructions->isEmpty() ? null : $field->instructions->toPlainText(),
             'errorMessage' => property_exists($field, 'errorMessage') ? $field->errorMessage : null,
         ];
 
@@ -286,7 +299,9 @@ class FormieTransformerService extends Component
         // field's `settingsAttributes()` declaration), then split into
         // appearance (UI rendering hints) vs settings (data behaviour),
         // dropping server-only and CP-internal keys we don't expose.
-        $allSettings = method_exists($field, 'getSettings') ? $field->getSettings() : [];
+        $allSettings = $field->getSettings();
+        // Keep the setting names consumed by existing REST clients.
+        $apiKeys = array_flip(FieldConfigNormalizer::settingAliases($field::class));
 
         $appearance = ['visibility' => $this->resolveVisibility($field)];
         $settings = [];
@@ -294,6 +309,7 @@ class FormieTransformerService extends Component
         $conditions = [];
 
         foreach ($allSettings as $key => $value) {
+            $key = $apiKeys[$key] ?? $key;
             if (in_array($key, self::DROP_KEYS, true) || $value === null || $value === '' || $value === []) {
                 continue;
             }
@@ -375,23 +391,16 @@ class FormieTransformerService extends Component
         // schema via Formie's NestedField API. Each subfield is independently
         // configurable — recurse so UI consumers know per-subfield
         // required/error/visibility/enabled.
-        $hasNested = $field instanceof SubFieldInterface || $field instanceof NestedField;
-        if ($hasNested && method_exists($field, 'getFieldLayout')) {
-            $layout = $field->getFieldLayout();
-            if ($layout !== null) {
-                $subFields = [];
-                foreach ($layout->getFields() as $sub) {
-                    if ($sub instanceof CraftFieldInterface) {
-                        $subEntry = $this->fieldMetadata($sub);
-                        if (property_exists($sub, 'enabled')) {
-                            $subEntry['enabled'] = (bool) $sub->enabled;
-                        }
-                        $subFields[] = $subEntry;
-                    }
+        if ($field instanceof ParentFieldInterface) {
+            foreach ($field->getFields() as $sub) {
+                if ($sub instanceof BuilderFieldInterface) {
+                    continue;
                 }
-                if ($subFields !== []) {
-                    $entry['subFields'] = $subFields;
+                $subEntry = $this->fieldMetadata($sub);
+                if (property_exists($sub, 'enabled')) {
+                    $subEntry['enabled'] = (bool) $sub->enabled;
                 }
+                $entry['subFields'][] = $subEntry;
             }
         }
 
@@ -406,7 +415,7 @@ class FormieTransformerService extends Component
      *
      * @param array<string, mixed> $settings
      */
-    private function gateRatingFieldSettings(CraftFieldInterface $field, array &$settings): void
+    private function gateRatingFieldSettings(Field $field, array &$settings): void
     {
         $ratingType = property_exists($field, 'ratingType') ? $field->ratingType : null;
         $showEndpointLabels = !empty($settings['showEndpointLabels']);
@@ -480,7 +489,7 @@ class FormieTransformerService extends Component
         // produces. Critical for fields whose API output should preserve
         // sub-properties (Phone.country, Name.prefix/firstName/middleName/lastName).
         foreach ($form->getFields() as $field) {
-            if (!$field instanceof CraftFieldInterface) {
+            if (!$field instanceof Field) {
                 continue;
             }
             // Sparse fieldset: skip before the (expensive) getFieldValue() call.
@@ -502,10 +511,16 @@ class FormieTransformerService extends Component
      * Produces JSON-friendly scalars/arrays for known Formie field types and
      * falls back to a JSON-encoded string for anything unrecognised.
      */
-    public function processFieldValue(CraftFieldInterface $field, mixed $value): mixed
+    public function processFieldValue(Field $field, mixed $value): mixed
     {
         if ($value === null || $value === '') {
             return null;
+        }
+
+        if (($field instanceof Survey && $value instanceof LikertMultipleRowsFieldValue)
+            || ($field instanceof CustomField && $value instanceof CustomLinkFieldValue)
+        ) {
+            return $value->isEmpty() ? null : $value->toArray();
         }
 
         return match (get_class($field)) {
@@ -514,13 +529,21 @@ class FormieTransformerService extends Component
             'verbb\formie\fields\Dropdown',
             'verbb\formie\fields\Radio',
             'verbb\formie\fields\Checkboxes',
+            'verbb\formie\fields\Quiz',
+            'verbb\formie\fields\Survey',
             'verbb\formie\fields\Recipients' => $this->processOptionValue($value),
-            'verbb\formie\fields\Date' => $this->processDateValue($value),
+            'verbb\formie\fields\Date' => $value instanceof DateRangeFieldValue
+                ? [
+                    'start' => $this->processDateValue(new DateFieldValue($value->getStartParts())),
+                    'end' => $this->processDateValue(new DateFieldValue($value->getEndParts())),
+                ]
+                : $this->processDateValue($value),
             'verbb\formie\fields\Name' => $this->processNameValue($value),
-            'verbb\formie\fields\Phone' => $this->processPhoneValue($value),
+            'verbb\formie\fields\Phone' => $this->processPhoneValue($value, $field->countryEnabled),
             'verbb\formie\fields\Address' => $this->processAddressValue($value),
             // Password — never expose, even hashed. Hashes are crackable offline.
             'verbb\formie\fields\Password' => null,
+            'lindemannrock\formiebookingslotfield\fields\BookingSlot' => $value,
             'verbb\formie\fields\Group' => $this->processNestedSingle($value, $field),
             'verbb\formie\fields\Repeater' => $this->processNestedMulti($value, $field),
             'verbb\formie\fields\Table' => $this->processTableValue($value, $field),
@@ -543,7 +566,7 @@ class FormieTransformerService extends Component
      *
      * @return array<string, mixed>|null
      */
-    private function buildFieldEntry(CraftFieldInterface $field, mixed $value): ?array
+    private function buildFieldEntry(Field $field, mixed $value): ?array
     {
         $fieldType = $this->shortFieldType($field);
         if (in_array($fieldType, self::SKIP_FIELD_TYPES, true)) {
@@ -591,6 +614,9 @@ class FormieTransformerService extends Component
      */
     private function processDateValue(mixed $value): ?string
     {
+        if ($value instanceof DateFieldValue) {
+            $value = DateFieldValue::toDateTime($value);
+        }
         if (!$value instanceof \DateTime) {
             return is_string($value) && $value !== '' ? $value : null;
         }
@@ -746,7 +772,7 @@ class FormieTransformerService extends Component
      *
      * @return list<array<string, mixed>>|null
      */
-    private function processTableValue(mixed $value, CraftFieldInterface $field): ?array
+    private function processTableValue(mixed $value, Field $field): ?array
     {
         if (!is_array($value) || !property_exists($field, 'columns') || !is_array($field->columns)) {
             return null;
@@ -823,7 +849,7 @@ class FormieTransformerService extends Component
      *
      * @return array<string, mixed>|null
      */
-    private function processNestedSingle(mixed $value, CraftFieldInterface $field): ?array
+    private function processNestedSingle(mixed $value, Field $field): ?array
     {
         if (!is_array($value) || $value === [] || !method_exists($field, 'getFields')) {
             return null;
@@ -838,7 +864,7 @@ class FormieTransformerService extends Component
      *
      * @return list<array<string, mixed>>|null
      */
-    private function processNestedMulti(mixed $value, CraftFieldInterface $field): ?array
+    private function processNestedMulti(mixed $value, Field $field): ?array
     {
         if (!is_array($value) || !method_exists($field, 'getFields')) {
             return null;
@@ -862,14 +888,14 @@ class FormieTransformerService extends Component
      * @param array<string, mixed> $row
      * @return array<string, mixed>
      */
-    private function renderNestedRow(array $row, CraftFieldInterface $parent): array
+    private function renderNestedRow(array $row, Field $parent): array
     {
-        if (!$parent instanceof NestedField) {
+        if (!$parent instanceof ParentFieldInterface) {
             return [];
         }
         $out = [];
         foreach ($parent->getFields() as $innerField) {
-            if (!$innerField instanceof CraftFieldInterface) {
+            if (!$innerField instanceof Field || in_array($this->shortFieldType($innerField), self::SKIP_FIELD_TYPES, true)) {
                 continue;
             }
             $handle = $innerField->handle;
@@ -901,107 +927,58 @@ class FormieTransformerService extends Component
             }
         }
 
+        if ($value instanceof AddressFieldValue && isset($result['country'])) {
+            $label = AddressFieldValue::codeToName($result['country']);
+            if ($label !== null) {
+                $result['countryOption'] = $label;
+            }
+        }
         return $result !== [] ? $result : null;
     }
 
-    /**
-     * Render Formie's Name field. Values come from `getFieldValue()` as
-     * `verbb\formie\models\Name` instances (multi-mode) or plain strings
-     * (single-mode). We use Formie's own API:
-     *  - `isMultiple` distinguishes the two modes
-     *  - `getName()` → short name (first + last)
-     *  - `getFullName()` → full (prefixOption + first + middle + last)
-     *  - Raw properties: `prefix`, `prefixOption`, `firstName`, `middleName`,
-     *    `lastName`, `name`
-     *
-     * Single mode returns a plain string; multi mode returns an object with
-     * Formie's `fullName` plus every populated raw subfield.
-     */
     private function processNameValue(mixed $value): mixed
     {
-        if (is_string($value)) {
-            return $value !== '' ? $value : null;
-        }
-        if (!is_object($value)) {
+        if (!$value instanceof NameFieldValue) {
             return $value;
         }
-
-        // Single mode → plain string via Formie's API
-        if (property_exists($value, 'isMultiple') && !$value->isMultiple) {
-            $name = method_exists($value, 'getName')
-                ? $value->getName()
-                : (method_exists($value, '__toString') ? (string) $value : '');
-            return $name !== '' ? $name : null;
+        if ($value->isEmpty()) {
+            return null;
         }
 
-        // Multi mode → object with Formie's fullName + every populated subfield
-        $result = [];
-        if (method_exists($value, 'getFullName')) {
-            $result['fullName'] = $value->getFullName();
+        $parts = $value->toArray();
+        if ($parts['name'] !== null && $parts['name'] !== '') {
+            return $value->getName();
         }
-        foreach (['prefix', 'prefixOption', 'firstName', 'middleName', 'lastName'] as $k) {
-            if (property_exists($value, $k) && $value->$k !== null && $value->$k !== '') {
-                $result[$k] = $value->$k;
-            }
-        }
-        return $result;
+
+        unset($parts['name']);
+        return ['fullName' => $value->getFullName()] + array_filter($parts, static fn($part) => $part !== null && $part !== '');
     }
 
-    /**
-     * Render Formie's Phone field. Values come from `getFieldValue()` as
-     * `verbb\formie\models\Phone` instances. Formie already exposes the data
-     * we need — we just call its API:
-     *  - `number`, `country`, `hasCountryCode` (public properties)
-     *  - `getCountryCode()` → e.g. `"+966"` (dial code)
-     *  - `getCountryName()` → e.g. `"Saudi Arabia"`
-     *  - `(string) $model` → international format `"+966 50 344 1351"`
-     *
-     * Simple-mode phones (no country selector) return a plain string for
-     * backward compatibility; country-mode phones return the rich object.
-     */
-    private function processPhoneValue(mixed $value): mixed
+    private function processPhoneValue(mixed $value, bool $countryEnabled): mixed
     {
-        if (!is_object($value)) {
-            if (is_array($value)) {
-                return $value['phoneNumber'] ?? $value['number'] ?? null;
-            }
-            return $value;
+        if (!$value instanceof PhoneFieldValue) {
+            return is_string($value) ? $value : null;
         }
-
-        $number = property_exists($value, 'number') ? $value->number : null;
-        $country = property_exists($value, 'country') ? $value->country : null;
-        $hasCountryCode = property_exists($value, 'hasCountryCode') ? (bool) $value->hasCountryCode : false;
-
-        // Simple mode: no country code configured → return the plain number
-        if (!$hasCountryCode && ($country === null || $country === '')) {
-            return $number;
+        if ($value->isEmpty()) {
+            return null;
         }
-
-        $result = ['number' => $number];
-        if ($country !== null && $country !== '') {
-            $result['country'] = $country;
+        $parts = $value->toArray();
+        if (!$countryEnabled) {
+            return $parts['number'];
         }
-
-        // Use Formie's helpers when available (verbb\formie\models\Phone)
-        if (method_exists($value, 'getCountryCode')) {
-            $dialCode = $value->getCountryCode();
-            if ($dialCode !== '') {
-                $result['countryCode'] = $dialCode;
-            }
+        $result = ['number' => $parts['number'], 'hasCountryCode' => true];
+        if ($parts['country']) {
+            $result['country'] = $parts['country'];
+            $result['countryName'] = AddressFieldValue::codeToName($parts['country']);
         }
-        if (method_exists($value, 'getCountryName')) {
-            $countryName = $value->getCountryName();
-            if ($countryName !== '') {
-                $result['countryName'] = $countryName;
-            }
+        if ($parts['countryCode']) {
+            $result['countryCode'] = $parts['countryCode'];
         }
-        // International format via __toString — e.g. "+966 50 344 1351"
-        $international = (string) $value;
-        if ($international !== '' && $international !== ($number ?? '')) {
-            $result['international'] = $international;
+        if ($parts['canonicalNumber']) {
+            $util = \libphonenumber\PhoneNumberUtil::getInstance();
+            $number = $util->parse($parts['canonicalNumber']);
+            $result['international'] = $util->format($number, \libphonenumber\PhoneNumberFormat::INTERNATIONAL);
         }
-
-        $result['hasCountryCode'] = $hasCountryCode;
         return $result;
     }
 
@@ -1029,7 +1006,7 @@ class FormieTransformerService extends Component
     /**
      * Short class name for a Formie field, e.g. `verbb\formie\fields\Email` → `Email`.
      */
-    private function shortFieldType(CraftFieldInterface $field): string
+    private function shortFieldType(Field $field): string
     {
         return $this->shortClassName(get_class($field));
     }
@@ -1047,7 +1024,7 @@ class FormieTransformerService extends Component
      * Formie stores the default state as null/empty; we coerce so consumers
      * always get an explicit value.
      */
-    private function resolveVisibility(CraftFieldInterface $field): string
+    private function resolveVisibility(Field $field): string
     {
         if (!property_exists($field, 'visibility')) {
             return 'visible';

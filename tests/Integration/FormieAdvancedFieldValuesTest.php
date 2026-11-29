@@ -11,7 +11,6 @@ declare(strict_types=1);
 namespace lindemannrock\formierestapi\tests\Integration;
 
 use craft\base\ElementInterface;
-use craft\base\FieldInterface as CraftFieldInterface;
 use craft\elements\Category;
 use craft\elements\db\ElementQuery;
 use craft\elements\Entry;
@@ -20,23 +19,32 @@ use craft\elements\User;
 use lindemannrock\formierestapi\services\FormieTransformerService;
 use lindemannrock\formierestapi\tests\TestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use verbb\formie\base\Field;
 use verbb\formie\elements\Form;
 use verbb\formie\elements\Submission;
 use verbb\formie\fields\Address;
 use verbb\formie\fields\Categories;
+use verbb\formie\fields\CustomField;
+use verbb\formie\fields\Date;
 use verbb\formie\fields\Entries;
 use verbb\formie\fields\Group;
+use verbb\formie\fields\Name;
 use verbb\formie\fields\Password;
+use verbb\formie\fields\Phone;
 use verbb\formie\fields\Products;
+use verbb\formie\fields\Quiz;
 use verbb\formie\fields\Recipients;
 use verbb\formie\fields\Repeater;
 use verbb\formie\fields\Signature;
 use verbb\formie\fields\SingleLineText;
+use verbb\formie\fields\Survey;
 use verbb\formie\fields\Table;
 use verbb\formie\fields\Tags;
 use verbb\formie\fields\Users;
+use verbb\formie\fields\values\AddressFieldValue as AddressValue;
+use verbb\formie\fields\values\LikertMultipleRowsFieldValue;
+use verbb\formie\fields\values\SingleOptionFieldValue;
 use verbb\formie\fields\Variants;
-use verbb\formie\models\Address as AddressValue;
 use verbb\formie\models\FieldLayout;
 
 /**
@@ -172,6 +180,116 @@ final class FormieAdvancedFieldValuesTest extends TestCase
         self::assertNull($transformer->processFieldValue($password, '$2y$13$stored-password-hash-must-not-leak'));
     }
 
+    public function testContactAndDateValuesPreserveClientResponseTypes(): void
+    {
+        $transformer = new FormieTransformerService();
+        $name = new Name();
+        self::assertSame('Alex Chen', $transformer->processFieldValue($name, $name->normalizeValue('Alex Chen', null)));
+
+        $phone = new Phone(['countryEnabled' => false]);
+        $value = $phone->normalizeValue(['number' => '2025550123', 'country' => 'US'], null);
+        self::assertSame('2025550123', $transformer->processFieldValue($phone, $value));
+        $details = $transformer->processFieldValue(new Phone(['countryEnabled' => true]), $value);
+        self::assertIsArray($details);
+        self::assertSame('+1', $details['countryCode']);
+        self::assertSame('+1 202-555-0123', $details['international']);
+
+        $date = new Date();
+        $value = $date->normalizeValue('2026-05-12 10:20:00', null);
+        $expected = new \DateTimeImmutable('2026-05-12 10:20:00', new \DateTimeZone(\Craft::$app->getTimeZone()));
+        self::assertSame($expected->format(DATE_ATOM), $transformer->processFieldValue($date, $value));
+
+        $range = new Date(['collectMode' => Date::COLLECT_RANGE, 'displayType' => 'datePicker']);
+        $value = $range->normalizeValue(['start' => '2026-05-12 10:20:00'], null);
+        self::assertSame(['start' => $expected->format(DATE_ATOM), 'end' => null], $transformer->processFieldValue($range, $value));
+    }
+
+    public function testFormMetadataKeepsRestSettingNamesAndPlainTextInstructions(): void
+    {
+        $form = new Form();
+        $layout = new FieldLayout();
+        $layout->setPages([['label' => 'Page 1', 'rows' => [['fields' => [[
+            'type' => \verbb\formie\fields\FileUpload::class,
+            'label' => 'Attachment',
+            'handle' => 'attachment',
+            'instructions' => 'Choose a file',
+            'maxFileSize' => '12',
+        ]]]]]]);
+        $form->setFormLayout($layout);
+
+        $metadata = (new FormieTransformerService())->getFormFields($form)[0];
+        self::assertSame('Choose a file', $metadata['instructions']);
+        self::assertSame(12, $metadata['settings']['sizeLimit']);
+        self::assertArrayNotHasKey('maxFileSize', $metadata['settings']);
+        self::assertArrayNotHasKey('builderLocked', $metadata['settings']);
+    }
+
+    public function testQuestionnaireOptionsKeepLabelsAndSubmittedOrder(): void
+    {
+        $transformer = new FormieTransformerService();
+        $alpha = ['label' => 'Alpha', 'value' => 'alpha'];
+        $beta = ['label' => 'Beta', 'value' => 'beta'];
+        $config = ['options' => [$alpha, $beta]];
+        foreach ([new Quiz($config), new Survey(['displayType' => 'radio'] + $config)] as $field) {
+            self::assertSame($beta, $transformer->processFieldValue($field, $field->normalizeValue('beta', null)));
+        }
+
+        foreach ([new Quiz(['displayType' => 'checkboxes'] + $config), new Survey(['displayType' => 'rank'] + $config)] as $field) {
+            $answers = $field->normalizeValue(['beta', 'alpha'], null);
+            self::assertSame([$beta, $alpha], $transformer->processFieldValue($field, $answers));
+        }
+    }
+
+    public function testDisplayContentAndBuilderNotesDoNotBecomeAnswers(): void
+    {
+        $layout = new FieldLayout();
+        $layout->setPages([['label' => 'Page', 'rows' => [['fields' => [
+            ['type' => \verbb\formie\fields\Content::class, 'handle' => 'intro', 'label' => 'Introduction'],
+            ['type' => \verbb\formie\fields\Note::class, 'handle' => 'memo', 'label' => 'Editor memo'],
+            ['type' => SingleLineText::class, 'handle' => 'answer', 'label' => 'Answer'],
+        ]]]]]);
+        $form = new Form();
+        $form->setFormLayout($layout);
+        $submission = new Submission();
+        $submission->setForm($form);
+        $submission->setFieldValue('answer', 'Visitor answer');
+
+        $transformer = new FormieTransformerService();
+        self::assertSame(['intro', 'answer'], array_column($transformer->getFormFields($form), 'handle'));
+        self::assertSame(['answer'], array_keys($transformer->transformSubmissionFields($submission)));
+    }
+
+    public function testSurveyMatrixReturnsSelectionsByRow(): void
+    {
+        $field = new Survey(['displayType' => Survey::DISPLAY_LIKERT, 'multipleRowsEnabled' => true]);
+        $value = new LikertMultipleRowsFieldValue([
+            'speed' => new SingleOptionFieldValue('Fast', 'fast', true),
+            'quality' => new SingleOptionFieldValue('Excellent', 'excellent', true),
+        ], ['speed' => 'Speed', 'quality' => 'Quality']);
+
+        $transformer = new FormieTransformerService();
+        $rows = $transformer->processFieldValue($field, $value);
+        self::assertSame(['speed', 'quality'], array_keys($rows));
+        self::assertSame('fast', $rows['speed']['value']);
+        self::assertSame('Excellent', $rows['quality']['label']);
+        self::assertNull($transformer->processFieldValue($field, new LikertMultipleRowsFieldValue()));
+    }
+
+    public function testCustomLinkReturnsItsStoredAndResolvedParts(): void
+    {
+        $field = new CustomField();
+        $url = 'https://example.test/lab';
+        $value = $field->normalizeValue(['type' => 'url', 'value' => $url], null);
+        $transformer = new FormieTransformerService();
+
+        $link = $transformer->processFieldValue($field, $value);
+        self::assertSame('url', $link['type']);
+        self::assertSame($url, $link['value']);
+        self::assertSame($url, $link['url']);
+        self::assertSame($value->getLabel(), $link['label']);
+        self::assertNull($transformer->processFieldValue($field, $field->normalizeValue('', null)));
+    }
+
     public function testEverySupportedRelationshipFamilyReturnsElementShapes(): void
     {
         $transformer = new FormieTransformerService();
@@ -243,12 +361,12 @@ final class FormieAdvancedFieldValuesTest extends TestCase
     /**
      * Instantiate an optional Formie field without booting its integration.
      *
-     * @param class-string<CraftFieldInterface> $fieldClass
+     * @param class-string<Field> $fieldClass
      */
-    private function fieldWithoutConstructor(string $fieldClass): CraftFieldInterface
+    private function fieldWithoutConstructor(string $fieldClass): Field
     {
         $field = (new \ReflectionClass($fieldClass))->newInstanceWithoutConstructor();
-        self::assertInstanceOf(CraftFieldInterface::class, $field);
+        self::assertInstanceOf(Field::class, $field);
 
         return $field;
     }

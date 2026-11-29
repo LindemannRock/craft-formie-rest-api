@@ -21,6 +21,7 @@ use lindemannrock\base\helpers\DateFormatHelper;
 use lindemannrock\formierestapi\FormieRestApi;
 use lindemannrock\formierestapi\models\ApiKey;
 use lindemannrock\formierestapi\traits\ApiKeyScopeTrait;
+use verbb\formie\base\BuilderFieldInterface;
 use verbb\formie\elements\Form;
 use verbb\formie\elements\Submission;
 use verbb\formie\helpers\Table as FormieTable;
@@ -668,6 +669,9 @@ class ApiController extends Controller
 
             $pageData['fields'] = [];
             foreach ($page->getFields() as $field) {
+                if ($field instanceof BuilderFieldInterface) {
+                    continue;
+                }
                 $pageData['fields'][] = [
                     'handle' => $field->handle,
                     'label' => $field->label,

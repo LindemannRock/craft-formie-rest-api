@@ -22,26 +22,27 @@ if (!is_string($vendorRoot) || $vendorRoot === '') {
 require rtrim($vendorRoot, DIRECTORY_SEPARATOR) . '/autoload.php';
 require_once $packageRoot . '/tests/Support/DisposableCraftProject.php';
 
+$arguments = $_SERVER['argv'] ?? [];
 try {
-    if (($argv[1] ?? null) === '--interrupt-child') {
-        $readyPath = $argv[2] ?? null;
+    if (($arguments[1] ?? null) === '--interrupt-child') {
+        $readyPath = $arguments[2] ?? null;
         if (!is_string($readyPath) || $readyPath === '') {
             throw new InvalidArgumentException('Interruption child requires a readiness path.');
         }
         (new DisposableCraftProject($packageRoot, $vendorRoot))->waitForInterruption($readyPath);
     }
-    if (($argv[1] ?? null) === '--shutdown-child') {
-        $readyPath = $argv[2] ?? null;
+    if (($arguments[1] ?? null) === '--shutdown-child') {
+        $readyPath = $arguments[2] ?? null;
         if (!is_string($readyPath) || $readyPath === '') {
             throw new InvalidArgumentException('Shutdown child requires a readiness path.');
         }
         (new DisposableCraftProject($packageRoot, $vendorRoot))->exitThroughShutdown($readyPath);
     }
 
-    if (($argv[1] ?? null) === '--lifecycle-probe') {
+    if (($arguments[1] ?? null) === '--lifecycle-probe') {
         $result = lifecycleProbe($packageRoot, __FILE__, $vendorRoot);
     } else {
-        $result = (new DisposableCraftProject($packageRoot, $vendorRoot))->run(array_slice($argv, 1));
+        $result = (new DisposableCraftProject($packageRoot, $vendorRoot))->run(array_slice($arguments, 1));
     }
     if (isset($result['phpunit'])) {
         fwrite(STDOUT, $result['phpunit']['stdout']);

@@ -13,7 +13,7 @@ Composer pulls these packages automatically. Craft plugin dependencies also need
 
 | Package | Version | Purpose |
 |---------|---------|---------|
-| [verbb/formie](https://verbb.io/craft-plugins/formie) | 3.0+ | The forms plugin whose forms and submissions this API exposes — required, install in CP |
+| [verbb/formie](https://verbb.io/craft-plugins/formie) | 4.1+ | The forms plugin whose forms and submissions this API exposes — required, install in CP |
 | [lindemannrock/craft-plugin-base](https://github.com/LindemannRock/craft-plugin-base) | 5.39.0+ | Shared base plugin utilities (helpers, traits, layouts) |
 | [lindemannrock/craft-logging-library](https://github.com/LindemannRock/craft-logging-library) | 5.18.2+ | Optional — install in CP for log viewing |
 

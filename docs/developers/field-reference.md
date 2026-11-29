@@ -25,7 +25,8 @@ The `value` shape depends on the Formie field `type`:
 | Dropdown, Radio (single) | `{ "label": "...", "value": "..." }` |
 | Checkboxes, multi Dropdown, Recipients | Array of `{ "label", "value" }` |
 | Agree | Boolean |
-| Date | ISO 8601 string (site timezone; the wall-clock time the user entered) |
+| Date | ISO 8601 string in the site timezone, preserving the entered time |
+| Date range | Object with `start` and `end` in the same ISO 8601 format. An empty side is `null`. |
 | Name (single mode) | String |
 | Name (multi mode) | `{ "fullName", "prefix", "prefixOption", "firstName", "middleName", "lastName" }` (populated keys only) |
 | Phone (simple) | String (the number) |
@@ -34,6 +35,10 @@ The `value` shape depends on the Formie field `type`:
 | FileUpload | Array of `{ "filename", "url" }` |
 | Entries, Categories, Tags, Products, Variants | Array of `{ "id", "title", "slug", "url" }` |
 | Users | Array of `{ "id", "fullName", "email", "username" }` |
+| Quiz and Survey (choice modes) | Single choices return one `{ "label", "value" }` object. Multiple choices and rankings return an ordered array of options. Survey text answers remain strings. |
+| Booking Slot (LindemannRock) | Object with the saved `date` and `slot`, plus `service` when selected. Read the properties directly from `value`. |
+| Survey (multi-row Likert) | Object keyed by row handle. Each selected row includes the option’s `label`, `value`, `selected` and `valid`. |
+| Custom Field (Link adapter) | Object with the stored link parts, including `type` and `value`, plus the resolved `url` and `label`. |
 | Group | Object of inner-field handles → values |
 | Repeater | Array of rows, each an object of inner-field handles → values |
 | Table | Array of rows, each keyed by your column handles (typed per column) |
@@ -41,7 +46,7 @@ The `value` shape depends on the Formie field `type`:
 | Signature | Formie's stored signature image string, normally a `data:image/...;base64,...` URL; `null` when empty |
 | Anything else | String, or JSON-encoded value as a fallback |
 
-Structural/decorative fields (HTML, Heading, Section, Summary, Paragraph) carry no value and are omitted from the map entirely.
+Content, HTML, Heading, Section, Summary and Paragraph carry no answer. The form definition includes display content so clients can render it. Builder notes are omitted from both form definitions and submission answers.
 
 **Rating field** (LindemannRock Rating field plugin) entries add `minValue`, `maxValue`, and `ratingType` (`star`, `emoji`, or `nps`) alongside the standard envelope.
 

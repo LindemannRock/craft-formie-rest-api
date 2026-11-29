@@ -220,9 +220,16 @@ exit 86
 SH);
         chmod($bin . '/composer', 0700);
 
+        $package = $root . '/plugins/formie-rest-api';
+        mkdir($package . '/scripts', 0700, true);
+        mkdir($root . '/vendor');
+        touch($root . '/bootstrap.php');
+        touch($root . '/vendor/autoload.php');
+        copy($this->packageRoot() . '/scripts/run-tests', $package . '/scripts/run-tests');
+
         $process = new Process(
             ['/bin/bash', 'scripts/run-tests', '--no-progress'],
-            $this->packageRoot(),
+            $package,
             [
                 'PATH' => $bin . ':/usr/bin:/bin',
                 'FORMIE_REST_API_RUNNER_PHP_LOG' => $phpLog,
@@ -231,7 +238,7 @@ SH);
         );
         $process->run();
 
-        $vendorRoot = (string)realpath(dirname($this->packageRoot(), 2) . '/vendor');
+        $vendorRoot = $root . '/vendor';
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         self::assertSame([
             $vendorRoot . '|tests/Fixtures/Project/run.php --no-progress',
