@@ -79,6 +79,10 @@
 		}
 	},
 	"extra": {
+		"branch-alias": {
+			"dev-main": "4.x-dev",
+			"dev-formie-3": "3.x-dev"
+		},
 		"name": "Formie REST API",
 		"handle": "formie-rest-api",
 		"developer": "LindemannRock",
