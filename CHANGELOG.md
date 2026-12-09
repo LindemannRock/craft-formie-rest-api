@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.0.0](https://github.com/LindemannRock/craft-formie-rest-api/compare/v3.11.0...v4.0.0) - 2026-12-09
+
+
+### Added
+
+* **api:** support Formie 4 fields and submissions ([82c8cf2](https://github.com/LindemannRock/craft-formie-rest-api/commit/82c8cf243753e76231d5599d391bdfa2e7818bca))
+
+
+### Miscellaneous Chores
+
+* **deps:** prepare Formie REST API 4.0.0 ([f451fc6](https://github.com/LindemannRock/craft-formie-rest-api/commit/f451fc68bea93fb4efd29eeea9ded2bc18caf64a))
+
 ## [3.11.0](https://github.com/LindemannRock/craft-formie-rest-api/compare/v3.10.2...v3.11.0) - 2026-10-13
 
 
