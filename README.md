@@ -3,9 +3,10 @@
 # Formie REST API Plugin
 
 [![Latest Version](https://img.shields.io/packagist/v/lindemannrock/craft-formie-rest-api.svg)](https://packagist.org/packages/lindemannrock/craft-formie-rest-api)
-[![Craft CMS](https://img.shields.io/badge/Craft%20CMS-5.12.3%2B-orange.svg)](https://craftcms.com/)
-[![Formie](https://img.shields.io/badge/Formie-4.1+-purple.svg)](https://verbb.io/craft-plugins/formie)
+[![Craft CMS](https://img.shields.io/badge/Craft%20CMS-5.12.6%2B-orange.svg)](https://craftcms.com/)
+[![Formie](https://img.shields.io/badge/Formie-4.2.1%2B-purple.svg)](https://verbb.io/craft-plugins/formie)
 [![PHP](https://img.shields.io/badge/PHP-8.2+-blue.svg)](https://php.net/)
+[![Logging Library](https://img.shields.io/badge/Logging%20Library-5.21.2%2B-green.svg)](https://github.com/LindemannRock/craft-logging-library)
 [![License](https://img.shields.io/packagist/l/lindemannrock/craft-formie-rest-api.svg)](LICENSE.md)
 
 A REST API plugin for Craft CMS that exposes Formie forms and submissions through authenticated REST endpoints. Designed for external systems (e.g. SAP, BI tools, partner integrations) that need structured form data over HTTP.
@@ -34,11 +35,11 @@ This plugin is in active development and not yet available on the Craft Plugin S
 
 ## Requirements
 
-- Craft CMS 5.12.3 or greater
+- Craft CMS 5.12.6 or greater
 - PHP 8.2 or greater
-- [Formie](https://verbb.io/craft-plugins/formie) 4.1 or greater
-- [Base](https://github.com/LindemannRock/craft-plugin-base) 5.40.0 or greater
-- [Logging Library](https://github.com/LindemannRock/craft-logging-library) 5.21.0+ (required by Composer; install in CP for log viewing)
+- [Formie](https://verbb.io/craft-plugins/formie) 4.2.1+
+- [Base](https://github.com/LindemannRock/craft-plugin-base) 5.41.1+
+- [Logging Library](https://github.com/LindemannRock/craft-logging-library) 5.21.2+ (required by Composer; install in Craft to enable log viewing)
 
 ## Installation
 

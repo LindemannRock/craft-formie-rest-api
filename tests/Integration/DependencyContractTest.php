@@ -26,9 +26,10 @@ use lindemannrock\logginglibrary\LoggingLibrary;
 final class DependencyContractTest extends TestCase
 {
     private const REQUIREMENTS = [
-        'craftcms/cms' => '^5.12.3',
-        'lindemannrock/craft-plugin-base' => '^5.40.0',
-        'lindemannrock/craft-logging-library' => '^5.21.0',
+        'craftcms/cms' => '^5.12.6',
+        'verbb/formie' => '^4.2.1',
+        'lindemannrock/craft-plugin-base' => '^5.41.1',
+        'lindemannrock/craft-logging-library' => '^5.21.2',
     ];
 
     public function testComposerConstraintsEnforceApprovedFloors(): void
@@ -39,12 +40,14 @@ final class DependencyContractTest extends TestCase
             self::assertSame($constraint, $composer['require'][$package] ?? null, $package);
         }
 
-        self::assertTrue(Semver::satisfies('5.12.3', self::REQUIREMENTS['craftcms/cms']));
-        self::assertFalse(Semver::satisfies('5.12.2', self::REQUIREMENTS['craftcms/cms']));
-        self::assertTrue(Semver::satisfies('5.40.0', self::REQUIREMENTS['lindemannrock/craft-plugin-base']));
-        self::assertFalse(Semver::satisfies('5.39.99', self::REQUIREMENTS['lindemannrock/craft-plugin-base']));
-        self::assertTrue(Semver::satisfies('5.21.0', self::REQUIREMENTS['lindemannrock/craft-logging-library']));
-        self::assertFalse(Semver::satisfies('5.20.99', self::REQUIREMENTS['lindemannrock/craft-logging-library']));
+        self::assertTrue(Semver::satisfies('5.12.6', self::REQUIREMENTS['craftcms/cms']));
+        self::assertFalse(Semver::satisfies('5.12.5', self::REQUIREMENTS['craftcms/cms']));
+        self::assertTrue(Semver::satisfies('4.2.1', self::REQUIREMENTS['verbb/formie']));
+        self::assertFalse(Semver::satisfies('4.2.0', self::REQUIREMENTS['verbb/formie']));
+        self::assertTrue(Semver::satisfies('5.41.1', self::REQUIREMENTS['lindemannrock/craft-plugin-base']));
+        self::assertFalse(Semver::satisfies('5.41.0', self::REQUIREMENTS['lindemannrock/craft-plugin-base']));
+        self::assertTrue(Semver::satisfies('5.21.2', self::REQUIREMENTS['lindemannrock/craft-logging-library']));
+        self::assertFalse(Semver::satisfies('5.21.1', self::REQUIREMENTS['lindemannrock/craft-logging-library']));
         self::assertSame('^1.12.33', $composer['require-dev']['phpstan/phpstan'] ?? null);
     }
 
@@ -54,15 +57,19 @@ final class DependencyContractTest extends TestCase
         $requirements = $this->packageFile('docs/get-started/requirements.md');
         $bootstrap = $this->packageFile('tests/bootstrap.php');
 
-        self::assertStringContainsString('Craft%20CMS-5.12.3%2B', $readme);
-        self::assertStringContainsString('- Craft CMS 5.12.3 or greater', $readme);
-        self::assertStringContainsString('- [Base](https://github.com/LindemannRock/craft-plugin-base) 5.40.0 or greater', $readme);
-        self::assertStringContainsString('- [Logging Library](https://github.com/LindemannRock/craft-logging-library) 5.21.0+ (required by Composer; install in CP for log viewing)', $readme);
+        self::assertStringContainsString('Craft%20CMS-5.12.6%2B', $readme);
+        self::assertStringContainsString('Formie-4.2.1%2B', $readme);
+        self::assertStringContainsString('Logging%20Library-5.21.2%2B', $readme);
+        self::assertStringContainsString('- Craft CMS 5.12.6 or greater', $readme);
+        self::assertStringContainsString('- [Formie](https://verbb.io/craft-plugins/formie) 4.2.1+', $readme);
+        self::assertStringContainsString('- [Base](https://github.com/LindemannRock/craft-plugin-base) 5.41.1+', $readme);
+        self::assertStringContainsString('- [Logging Library](https://github.com/LindemannRock/craft-logging-library) 5.21.2+ (required by Composer; install in Craft to enable log viewing)', $readme);
 
-        self::assertStringContainsString('| [Craft CMS](https://craftcms.com/) | 5.12.3+ |', $requirements);
-        self::assertStringContainsString('| [lindemannrock/craft-plugin-base](https://github.com/LindemannRock/craft-plugin-base) | 5.40.0+ |', $requirements);
-        self::assertStringContainsString('| [lindemannrock/craft-logging-library](https://github.com/LindemannRock/craft-logging-library) | 5.21.0+ | Optional — install in CP for log viewing |', $requirements);
-        self::assertStringContainsString('craft-plugin-base ^5.40.0 is present', $bootstrap);
+        self::assertStringContainsString('| [Craft CMS](https://craftcms.com/) | 5.12.6+ |', $requirements);
+        self::assertStringContainsString('| [verbb/formie](https://verbb.io/craft-plugins/formie) | 4.2.1+ |', $requirements);
+        self::assertStringContainsString('| [lindemannrock/craft-plugin-base](https://github.com/LindemannRock/craft-plugin-base) | 5.41.1+ |', $requirements);
+        self::assertStringContainsString('| [lindemannrock/craft-logging-library](https://github.com/LindemannRock/craft-logging-library) | 5.21.2+ | Required by Composer; install in Craft to enable log viewing |', $requirements);
+        self::assertStringContainsString('craft-plugin-base ^5.41.1 is present', $bootstrap);
     }
 
     public function testRequiredSharedRuntimeSurfacesAreAvailable(): void
