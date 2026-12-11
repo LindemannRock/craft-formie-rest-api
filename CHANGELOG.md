@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.1](https://github.com/LindemannRock/craft-formie-rest-api/compare/v4.0.0...v4.0.1) (2026-12-11)
+
+
+### Fixed
+
+* **deps:** require Craft 5.12.6, Base 5.41.1, Logging Library 5.21.2 and Formie 4.2.1 ([5c5e29f](https://github.com/LindemannRock/craft-formie-rest-api/commit/5c5e29f39b757aba33b085a9a94c755ee76db771))
+
 ## [4.0.0](https://github.com/LindemannRock/craft-formie-rest-api/compare/v3.11.0...v4.0.0) - 2026-12-09
 
 
