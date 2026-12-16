@@ -17,9 +17,11 @@ Formie REST API's Control Panel UI is translated into 12 languages out of the bo
 | Japanese | `ja` |
 | Swedish | `sv` |
 | Danish | `da` |
-| Norwegian | `no` |
+| Norwegian Bokmål | `nb` (also `no`) |
 
 Translations are applied automatically based on the user's preferred language in Craft's Control Panel settings.
+
+Choose **Norwegian Bokmål** in your Craft account. For custom wording in the control panel, use `translations/nb/formie-rest-api.php`. Sites using `nb-NO` also fall back to `nb`. Existing `no` and `no-NO` sites keep their `no` overrides. Nynorsk (`nn`) is a separate language.
 
 ## Overriding translations
 

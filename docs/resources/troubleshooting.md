@@ -2,6 +2,10 @@
 
 Common issues and how to resolve them. The plugin logs every request; if you have the Logging Library installed, check **Formie REST API → Logs** for per-request detail (partial key, endpoint, IP, status).
 
+## Why are some labels still in English after I select Bokmål?
+
+Check that your account **Language** is Norwegian Bokmål. Changing the formatting locale alone leaves the interface language unchanged. If you use custom translations, check the [Bokmål override path](translations.md) for this plugin. Shared controls use `translations/nb/lindemannrock-base.php`.
+
 ## 401 — invalid or missing API key
 
 - Confirm the `X-API-Key` header is present and spelled exactly.
