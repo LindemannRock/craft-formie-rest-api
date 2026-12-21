@@ -337,8 +337,8 @@ final class ApiKeysControlPanelTest extends TestCase
         $saveEvents = array_values(array_filter(
             $appendedMessages,
             static fn(mixed $message): bool => is_array($message)
-                && ($message[1] ?? null) === Logger::LEVEL_INFO
-                && ($message[2] ?? null) === 'formie-rest-api'
+                && $message[1] === Logger::LEVEL_INFO
+                && $message[2] === 'formie-rest-api'
                 && is_string($message[0] ?? null)
                 && str_starts_with($message[0], 'API key saved | '),
         ));
