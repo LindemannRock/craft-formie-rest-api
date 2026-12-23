@@ -232,6 +232,7 @@ SH);
             ['/bin/bash', 'scripts/run-tests', '--no-progress'],
             $package,
             [
+                'BASH_ENV' => '',
                 'PATH' => $bin . ':/usr/bin:/bin',
                 'FORMIE_REST_API_RUNNER_PHP_LOG' => $phpLog,
                 'FORMIE_REST_API_RUNNER_COMPOSER_LOG' => $composerLog,
@@ -299,6 +300,7 @@ SH);
             ['/bin/bash', 'scripts/act-quality-gates'],
             $root,
             [
+                'BASH_ENV' => '',
                 'PATH' => $bin . ':/usr/bin:/bin',
                 'FORMIE_REST_API_ACT_ARGUMENT_LOG' => $argumentLog,
                 'FORMIE_REST_API_ACT_RESOURCE_ROOT' => $resources,
@@ -317,19 +319,24 @@ SH);
         $bin = $root . '/bin';
         mkdir($bin);
         $fakeComposer = $bin . '/composer';
-        file_put_contents($fakeComposer, "#!/bin/sh\nexit 0\n");
+        file_put_contents($fakeComposer, <<<'SH'
+#!/bin/sh
+printf '%s\n' "$1" >> "$TMPDIR/composer-calls"
+SH);
         chmod($fakeComposer, 0700);
 
         $audit = $this->runProcess(
             ['bash', 'scripts/composer-audit'],
             [
+                'BASH_ENV' => '',
                 'PATH' => $bin . ':/usr/bin:/bin',
                 'TMPDIR' => $root,
                 'FORMIE_REST_API_COMPOSER_AUDIT_FORCE_TEMP' => '1',
                 'FORMIE_REST_API_COMPOSER_AUDIT_FAIL_STAGE' => 'after-update',
             ],
         );
-        self::assertSame(79, $audit->getExitCode());
+        self::assertSame(79, $audit->getExitCode(), $audit->getErrorOutput());
+        self::assertSame("update\n", file_get_contents($root . '/composer-calls'));
         self::assertSame([], glob($root . '/formie-rest-api-composer-audit.*') ?: []);
     }
 
