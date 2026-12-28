@@ -14,8 +14,8 @@ Composer pulls these packages automatically. Craft plugin dependencies also need
 | Package | Version | Purpose |
 |---------|---------|---------|
 | [verbb/formie](https://verbb.io/craft-plugins/formie) | 4.7.0+ | Required in Craft; provides the forms and submissions exposed by this API |
-| [lindemannrock/craft-plugin-base](https://github.com/LindemannRock/craft-plugin-base) | 5.43.0+ | Shared base plugin utilities (helpers, traits, layouts) |
-| [lindemannrock/craft-logging-library](https://github.com/LindemannRock/craft-logging-library) | 5.21.3+ | Required by Composer; install in Craft to enable log viewing |
+| [lindemannrock/craft-plugin-base](https://github.com/LindemannRock/craft-plugin-base) | 5.44.0+ | Shared base plugin utilities (helpers, traits, layouts) |
+| [lindemannrock/craft-logging-library](https://github.com/LindemannRock/craft-logging-library) | 5.21.4+ | Required by Composer; install in Craft to enable log viewing |
 
 The API exposes Formie data over HTTP, so Formie must be installed and enabled. Every API request is written to an access log through the Logging Library; install it in the Control Panel to view those logs there.
 
