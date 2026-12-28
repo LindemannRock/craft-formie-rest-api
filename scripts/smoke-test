@@ -57,17 +57,17 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
-php craft plugin/list
+plugin_list="$(php craft plugin/list)"
+echo "$plugin_list"
 
 # Formie is a required Craft plugin, but Craft dependency resolution only
 # downloads its package. Ensure the disposable project installs/enables it
 # before exercising Formie-backed runtime behavior.
-if ! php craft plugin/list | grep -Eq '[[:space:]]formie[[:space:]].*[[:space:]]Yes[[:space:]]+Yes'; then
+if ! grep -Eq '[[:space:]]formie[[:space:]].*[[:space:]]Yes[[:space:]]+Yes' <<<"$plugin_list"; then
   php craft plugin/install formie
 fi
 
 SMOKE_PROVISION_OUTPUT="$(FORMIE_REST_API_SMOKE_NAME="$SMOKE_KEY_NAME" php craft exec '
-use Craft;
 use lindemannrock\formierestapi\FormieRestApi;
 use lindemannrock\formierestapi\models\ApiKey;
 use lindemannrock\formierestapi\models\Settings;
