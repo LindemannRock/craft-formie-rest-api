@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.0.2](https://github.com/LindemannRock/craft-formie-rest-api/compare/v4.0.1...v4.0.2) (2026-12-29)
+
+
+### Fixed
+
+* **cp:** display Norwegian Bokmål for Craft accounts ([5e57cda](https://github.com/LindemannRock/craft-formie-rest-api/commit/5e57cda17d321610222e3004f861834ba2c621b2))
+* **cp:** preserve header action order on narrow screens ([94f56c8](https://github.com/LindemannRock/craft-formie-rest-api/commit/94f56c8c39cf5b85ddfe1a57f6b1cdc28199c6f4))
+* **deps:** require Base 5.44.0 and Logging Library 5.21.4 ([d487569](https://github.com/LindemannRock/craft-formie-rest-api/commit/d4875697ad6b33d80eb284a3ba896d41009a7e2f))
+* **deps:** require Craft 5.12.7 ([b889bb8](https://github.com/LindemannRock/craft-formie-rest-api/commit/b889bb8260480097ffe0d4ee51717a44c5ab1690))
+* **deps:** require Formie 4.7.0 ([201bbf3](https://github.com/LindemannRock/craft-formie-rest-api/commit/201bbf3108bc46572934c02229bf4d82db5d056e))
+
 ## [4.0.1](https://github.com/LindemannRock/craft-formie-rest-api/compare/v4.0.0...v4.0.1) - 2026-12-11
 
 
